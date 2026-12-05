@@ -101,8 +101,8 @@ sed -i 's#^BLOCK=.*#BLOCK=/dev/block/by-name/boot;#'          "$AK"
 sed -i 's#^IS_SLOT_DEVICE=.*#IS_SLOT_DEVICE=0;#'              "$AK"
 sed -i 's#^do\.modules=.*#do.modules=0#'                      "$AK"
 # refresh the banner string, keep the author line honest
-NEW_STRING="Zenium-Kernel-RUI4-${VERSION}-${BASENAME} by Rocker14427c"
-sed -i "s#^kernel\.string=.*#kernel.string=${NEW_STRING}#"     "$AK"
+NEW_STRING="Zenium-Kernel-RUI4-${VERSION}-${BASENAME} by Rocker14427c & Heliactyl"
+sed -i "s#^kernel\.string=.*#kernel.string=${NEW_STRING//&/\\&}#"     "$AK"
 # ensure all six device names are present (idempotent)
 for n in RMX3430 RMX3191 RMX3193 RMX3195 RMX3197 even; do
   grep -qE "device\.name[0-9]+=$n$" "$AK" || die "scaffold is missing device.name for $n"

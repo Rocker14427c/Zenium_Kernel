@@ -115,8 +115,8 @@ say "host tools: bison/flex/bc present"
 
 # ------------------------------------------------------------------ build ---
 export ARCH=arm64
-export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-Rocker14427c}"
-export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-Rocker14427c}"
+export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-Rocker14427c & Heliactyl}"
+export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-Rocker14427c & Heliactyl}"
 export KBUILD_BUILD_VERSION="${KBUILD_BUILD_VERSION:-1}"
 export LC_ALL=C
 

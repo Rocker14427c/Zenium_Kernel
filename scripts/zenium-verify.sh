@@ -131,7 +131,7 @@ if [ -n "$PKG" ]; then
     echo "$AK" | grep -q "device.name[0-9]*=$d" || bad "device.name missing $d"
   done
   ok "device.name1..6 present (RMX3430/3191/3193/3195/3197/even)"
-  echo "$AK" | grep -qE '^kernel.string=.+by (Rocker14427c|DumbDragon)' \
+  echo "$AK" | grep -qE '^kernel.string=.+by (Rocker14427c( & Heliactyl)?|DumbDragon)' \
     && ok "kernel.string: $(echo "$AK" | grep -m1 '^kernel.string=')" \
     || note "kernel.string does not carry a known builder name: $(echo "$AK" | grep -m1 '^kernel.string=')"
   echo "$AK" | grep -qE '^do\.modules=[0-9]' && ok "$(echo "$AK" | grep -m1 '^do\.modules=')" || note "do.modules not set explicitly"

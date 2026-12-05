@@ -38,8 +38,8 @@ OUT="${OUT:-out}"
 # the kernel banner ("Linux version ... (someuser@somehost)"). Pin them so the
 # banner credits the kernel author instead of whatever host ran the build.
 # Overridable from the environment for reproducible/CI builds.
-export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-Rocker14427c}"
-export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-Rocker14427c}"
+export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-Rocker14427c & Heliactyl}"
+export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-Rocker14427c & Heliactyl}"
 
 # --------------------------------------------------------------- KSU version --
 # KernelSU/kernel/Kbuild derives the version reported to the manager as
