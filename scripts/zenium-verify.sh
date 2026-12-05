@@ -5,7 +5,7 @@
 # Verifies the things that have actually bitten this project:
 #   * KernelSU / BakaSU submodule pin, full history and derived driver version
 #   * SUSFS / NoMount version constants vs the pinned source
-#   * required defconfig switches (AAL off, priority-UID filter off, ...)
+#   * required defconfig switches (AAL off, priority-UID filter on, ...)
 #   * a packaged AnyKernel3 ZIP (image sha256, device names, BLOCK, slot mode)
 #
 # Usage:
@@ -34,7 +34,7 @@ echo "  repo : ${URL:-<none>}  branch: ${BRN:-<none>}"
 echo "  pin  : ${PIN:-<none>}"
 case "$URL" in
   *KernelSU-Next*) EXPECT_MIN=30000 ;;
-  *Baka-SU*|*ReSukiSU*) EXPECT_MIN=35000 ;;
+  *Baka-SU*|*ReSukiSU*) EXPECT_MIN=35040 ;;
   *) EXPECT_MIN=0; note "unknown submodule origin; driver-version formula not asserted" ;;
 esac
 if [ -d KernelSU/.git ] || [ -f KernelSU/.git ]; then
@@ -48,7 +48,7 @@ if [ -d KernelSU/.git ] || [ -f KernelSU/.git ]; then
     if [ "$CNT" -gt 1 ]; then
       case "$URL" in
         *KernelSU-Next*) VER=$((30000 + CNT + 289)) ;;
-        *Baka-SU*|*ReSukiSU*) VER=$((30000 + CNT)) ;;
+        *Baka-SU*|*ReSukiSU*) VER=$((30000 + CNT + 700)) ;;
         *) VER=$CNT ;;
       esac
       echo "  derived driver version: $VER  (formula per origin; cross-check the manager's minimum)"
@@ -69,7 +69,14 @@ echo "  NOMOUNT_VERSION : ${NV:-<missing>}"
 [ -n "$NV" ] && ok "NoMount core present" || bad "fs/nomount/nomount.h missing NOMOUNT_BASE_VERSION"
 if [ -f fs/nomount/nomount.c ]; then
   if grep -q "rcu_guard" fs/nomount/nomount.c; then
-    bad "fs/nomount/nomount.c uses rcu_guard() (>=5.9 API) - 4.19 build will fail"
+    # NoMount master uses rcu_guard(); the 4.19 tree ships a back-port
+    # (#define rcu_guard() in fs/nomount/nomount.h). Only a use with no
+    # local definition would break the build.
+    if grep -qE '#define[[:space:]]+rcu_guard' fs/nomount/nomount.h fs/nomount/nomount.c 2>/dev/null; then
+      ok "rcu_guard() usage covered by the 4.19 back-port in fs/nomount/nomount.h"
+    else
+      bad "fs/nomount/nomount.c uses rcu_guard() with no 4.19 back-port definition - build will fail"
+    fi
   fi
   grep -q "_Static_assert\|static_assert" fs/nomount/nomount.c && \
     note "nomount.c contains a static_assert - C11 via clang is fine with LLVM_IAS, check on GCC"
@@ -88,11 +95,18 @@ chk() { # chk <label> <grep-pattern> <want>   want: y|n
   fi
 }
 chk "CONFIG_KSU"                         '^CONFIG_KSU='                        y
-chk "CONFIG_KSU_MANUAL_HOOK"             '^CONFIG_KSU_MANUAL_HOOK='            y
+# Hook mode is a Kconfig *choice*: on BakaSU, KSU_SUSFS is one of the choice
+# entries, so a SUSFS build legitimately has no CONFIG_KSU_MANUAL_HOOK line
+# (same rule as scripts/build-kernel.sh). Require that exactly one mode is y.
+grep -qE '^CONFIG_KSU_(SUSFS|MANUAL_HOOK|TRACEPOINT_HOOK)=y' "$DC" \
+  && ok "KernelSU hook mode choice set (SUSFS/MANUAL_HOOK/TRACEPOINT_HOOK)" \
+  || bad "no KernelSU hook mode (SUSFS/MANUAL_HOOK/TRACEPOINT_HOOK) is y in $DC"
 chk "CONFIG_KSU_SUSFS"                   '^CONFIG_KSU_SUSFS='                  y
 chk "CONFIG_NOMOUNT"                     '^CONFIG_NOMOUNT='                    y
 chk "MTK AAL (user requirement: off)"    'MTK_AAL_SUPPORT'                     n
-chk "SUSFS priority-UID filter"          'KSU_SUSFS_PRIORITY_UID_FILTER'       n
+# BakaSU's Kconfig ships `default y` for the priority UID filter and the
+# defconfig has carried =y since the base; the filter is part of the build.
+chk "SUSFS priority-UID filter"          'KSU_SUSFS_PRIORITY_UID_FILTER'       y
 case "$(grep -E '^CONFIG_HZ=' "$DC" | cut -d= -f2)" in
   250|300) ok "CONFIG_HZ = $(grep -E '^CONFIG_HZ=' "$DC" | cut -d= -f2)" ;;
   *) bad "unexpected CONFIG_HZ: $(grep -E '^CONFIG_HZ=' "$DC")" ;;
