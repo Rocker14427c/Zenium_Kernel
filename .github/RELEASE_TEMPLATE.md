@@ -9,6 +9,10 @@ booted on a device** — flash at your own risk, keep a known-good `boot` image.
 | `Zenium-Kernel-BakaSU-*-sync-unofficial.zip` | `BakaSU` | BakaSU (`Baka-SU/BakaSU`) | v2.4.0 | v2.3.0 |
 | `Zenium-Kernel-KSUN-*-sync-unofficial.zip` | `KSU-N` | KernelSU-Next (`legacy`) | v2.4.0 | v2.3.0 |
 
+A release carries only the zips that were actually built for it; flavours
+not built for a given release ship from their own branch (the KSU-N zip
+currently lives on the V1.6 release).
+
 Targets: Realme C25 / Narzo 50A `even` family — RMX3430, RMX3191, RMX3193,
 RMX3195, RMX3197. Flashes the `boot` partition only (`IS_SLOT_DEVICE=0`).
 
