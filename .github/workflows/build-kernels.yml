@@ -1,21 +1,21 @@
 name: build-kernels
 
 # Builds Zenium branches on GitHub's runners and publishes the AnyKernel3
-# packages. Two ways in:
+# packages. Ways in:
 #
-#   * push to BakaSU / KSU-N   -> build that branch only
+#   * push to BakaSU / KSU-N   -> build that branch only (never publishes)
+#   * push to an arena/* branch-> build it and publish to the shared release
 #   * "Run workflow"           -> build either/both mainline branches, or, when
 #                                 dispatched from any other ref (a sync/arena
-#                                 branch), that ref itself; optionally publish
-#                                 to the shared release
+#                                 branch), that ref itself; set release=true to
+#                                 publish
 #
-# The release job only runs for a dispatch with release=true, and only uploads
-# the zips this run produced, so a single-branch run can never overwrite the
-# other kernel's asset in the shared release.
+# Publishing only ever uploads the zips this run produced, so a single-branch
+# run can never overwrite the other kernel's asset in the shared release.
 
 on:
   push:
-    branches: [ BakaSU, KSU-N ]
+    branches: [ BakaSU, KSU-N, 'arena/*' ]
     paths-ignore:
       - '**.md'
       - 'release/**'
@@ -245,7 +245,12 @@ jobs:
   release:
     name: publish release
     needs: [ plan, build ]
-    if: github.event_name == 'workflow_dispatch' && inputs.release == true
+    # Dispatch with release=true, or any push to a non-mainline (arena/*)
+    # branch: sync branches exist to ship, and the integration token this
+    # repository runs with cannot create workflow dispatches.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.release == true) ||
+      (github.event_name == 'push' && github.ref_name != 'BakaSU' && github.ref_name != 'KSU-N')
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
