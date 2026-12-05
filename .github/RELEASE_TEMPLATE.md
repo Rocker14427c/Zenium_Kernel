@@ -22,18 +22,22 @@ RMX3195, RMX3197. Flashes the `boot` partition only (`IS_SLOT_DEVICE=0`).
   The two userspaces are not interchangeable: a mismatched pair gives
   "KernelSU driver too old/broken".
 
-## What changed in this sync
+## What changed in this sync (V1.7)
 
-* SUSFS `sus_path` now flags and tests `inode->i_state` — upstream fixed this
-  because `i_mapping->flags` is not the right field; the old code could hide the
-  wrong inodes or none at all after a reclaim cycle.
-* KSU-N: the two KernelSU-Next manual hooks that were missing from `fs/stat.c`
-  (`ksu_handle_newfstat_ret`, `ksu_handle_fstat64_ret`) are wired. Without them a
-  manual-hook build either fails the hook check or silently drops `KSU_MANUAL_HOOK`.
-* KSU-N: `CONFIG_KSU_SUSFS_SUS_PATH_UID_FILTER` and
-  `CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER` were referenced by `fs/susfs.c` but never
-  declared in `fs/Kconfig`, so they could not be enabled. Both are declared now.
-* NoMount stays at upstream v2.3.0 with the 4.19 `rcu_guard()` back-port.
+* Synced with upstream `Badmaneers/zenium_realme_even` branch `rui4-clean`
+  up to `e6c04d542`, **except the CIP import** `e38c83e13`
+  ("cip: update to v4.19.325-cip137"). That commit rewrites the
+  cfg80211/nl80211/scan and net-core code that the MediaTek Wi-Fi driver
+  sits on and is reported to break Wi-Fi on this device, so it is left out
+  until the regression is pinpointed. Everything else from upstream is in.
+* `CAP_CHECKPOINT_RESTORE` (capability 40) is defined and added to the
+  SELinux classmap so Android 17 zygote can use it.
+* MTK video: the missing `mt-plat`/`smi` include paths are added to the
+  video Makefile (upstream `e1eaa830d`).
+* Version string bumped to `-V1.7` to match upstream's release line.
+* Carried over from V1.6: SUSFS `sus_path` flags `inode->i_state` (not
+  `i_mapping->flags`), the KSU-N `fs/stat.c` manual hooks, and the
+  NoMount `rcu_guard()` back-port for 4.19.
 
 ## Before you flash
 

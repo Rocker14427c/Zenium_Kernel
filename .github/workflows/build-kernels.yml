@@ -220,7 +220,8 @@ jobs:
           [ "$EMB" = "$IMG" ] || { echo "::error::packaged image != built image ($EMB != $IMG)"; exit 1; }
 
       - name: verify package
-        run: scripts/zenium-verify.sh "out/artifacts/${{ steps.pkg.outputs.asset }}" || true
+        # binding gate: a failing verify must stop the release job
+        run: scripts/zenium-verify.sh "out/artifacts/${{ steps.pkg.outputs.asset }}"
 
       - name: upload build artifact
         uses: actions/upload-artifact@v4
