@@ -92,9 +92,11 @@ jobs:
           set -eu
           V="${{ inputs.version }}"
           if [ -z "$V" ]; then
-            # run.sh is the single source of truth for the project version
-            V="$(git show origin/BakaSU:run.sh 2>/dev/null | grep -m1 -E '^export version=' | cut -d= -f2- | tr -d '"' || true)"
-            [ -n "$V" ] || V="$(grep -m1 -E '^export version=' run.sh | cut -d= -f2- | tr -d '"')"
+            # run.sh of the ref being built is the source of truth (a sync
+            # branch carries its own version bump); fall back to the BakaSU
+            # branch's run.sh only when the built ref has none.
+            V="$(grep -m1 -E '^export version=' run.sh 2>/dev/null | cut -d= -f2- | tr -d '"' || true)"
+            [ -n "$V" ] || V="$(git show origin/BakaSU:run.sh 2>/dev/null | grep -m1 -E '^export version=' | cut -d= -f2- | tr -d '"' || true)"
           fi
           # run.sh keeps the dash in "export version=-V1.6" because it is
           # concatenated straight onto localversion there. It is part of the
