@@ -3,19 +3,22 @@ name: build-kernels
 # Builds Zenium branches on GitHub's runners and publishes the AnyKernel3
 # packages. Ways in:
 #
-#   * push to BakaSU / KSU-N   -> build that branch only (never publishes)
+#   * push to BakaSU           -> build that branch only (never publishes)
 #   * push to an arena/* branch-> build it and publish to the shared release
-#   * "Run workflow"           -> build either/both mainline branches, or, when
+#   * "Run workflow"           -> build the mainline branch, or, when
 #                                 dispatched from any other ref (a sync/arena
 #                                 branch), that ref itself; set release=true to
 #                                 publish
+#
+# KernelSU-Next (KSU-N) is no longer maintained: it is not built on push
+# and cannot be selected for a dispatch build.
 #
 # Publishing only ever uploads the zips this run produced, so a single-branch
 # run can never overwrite the other kernel's asset in the shared release.
 
 on:
   push:
-    branches: [ BakaSU, KSU-N, 'arena/*' ]
+    branches: [ BakaSU, 'arena/*' ]
     paths-ignore:
       - '**.md'
       - 'release/**'
@@ -25,8 +28,8 @@ on:
       branches:
         description: 'Which branches to build (current = the dispatched ref)'
         type: choice
-        options: [ both, BakaSU, KSU-N, current ]
-        default: both
+        options: [ BakaSU, current ]
+        default: BakaSU
       release:
         description: 'Publish/refresh the GitHub release with the built zips'
         type: boolean
@@ -68,9 +71,7 @@ jobs:
           case "$REF_NAME" in
             BakaSU|KSU-N|"$DEFAULT_BRANCH")
               case "$WANT" in
-                both)    BRANCHES='["BakaSU","KSU-N"]' ;;
                 BakaSU)  BRANCHES='["BakaSU"]' ;;
-                KSU-N)   BRANCHES='["KSU-N"]' ;;
                 current) BRANCHES="[\"$REF_NAME\"]" ;;
                 *) echo "unknown branch selection: $WANT" >&2; exit 1 ;;
               esac
@@ -252,7 +253,8 @@ jobs:
     # branch: sync branches exist to ship, and the integration token this
     # repository runs with cannot create workflow dispatches.
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.release == true) ||
+      (github.event_name == 'workflow_dispatch' && inputs.release == true &&
+      github.ref_name != 'KSU-N') ||
       (github.event_name == 'push' && github.ref_name != 'BakaSU' && github.ref_name != 'KSU-N')
     runs-on: ubuntu-22.04
     steps:
@@ -292,7 +294,7 @@ jobs:
             gh release upload "$TAG" "${zips[@]}" --clobber
           else
             gh release create "$TAG" "${zips[@]}" \
-              --title "Zenium Kernel ${V} - BakaSU + KSU-N (unofficial sync)" \
+              --title "Zenium Kernel ${V} - BakaSU (unofficial sync)" \
               --notes-file .github/RELEASE_TEMPLATE.md
           fi
           # annotations stay visible through the API even where log storage is not
