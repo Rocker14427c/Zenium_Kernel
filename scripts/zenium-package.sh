@@ -31,7 +31,7 @@ VERSION=""; BASENAME=""; SCAFFOLD=""; IMAGE="out/arch/arm64/boot/Image.gz-dtb"
 BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
 OUTDIR="release"; NOTES=""; ASSUME_YES=0
 
-die() { printf '\033[1;31m[-]\033[0m %s\n' "$*" >&2; exit 1; }
+die() { printf '\033[1;31m[-]\033[0m %s\n' "$*" >&2; if [ -n "${GITHUB_ACTIONS:-}" ]; then printf '::error::%s\n' "$*"; fi; exit 1; }
 say() { printf '\033[1;32m[+]\033[0m %s\n' "$*"; }
 ask() { [ "$ASSUME_YES" -eq 1 ] && return 0; printf '\033[1;33m[?]\033[0m %s [y/N] ' "$*"; read -r a; case "$a" in y|Y|yes) return 0;; *) return 1;; esac; }
 

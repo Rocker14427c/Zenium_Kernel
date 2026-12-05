@@ -41,7 +41,7 @@ done
 
 say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m==>\033[0m %s\n' "$*"; }
-die()  { printf '\033[1;31m==>\033[0m %s\n' "$*" >&2; exit 1; }
+die()  { printf '\033[1;31m==>\033[0m %s\n' "$*" >&2; if [ -n "${GITHUB_ACTIONS:-}" ]; then printf '::error::%s\n' "$*"; fi; exit 1; }
 
 # ---------------------------------------------------------------- identity --
 BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo detached)"

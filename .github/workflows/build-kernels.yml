@@ -1,13 +1,17 @@
 name: build-kernels
 
-# Builds one or both Zenium branches on GitHub's runners and publishes the
-# AnyKernel3 packages. Two ways in:
+# Builds Zenium branches on GitHub's runners and publishes the AnyKernel3
+# packages. Two ways in:
 #
-#   * push to BakaSU / KSU-N        -> build that branch only
-#   * "Run workflow"                -> build either or both, optionally publish
+#   * push to BakaSU / KSU-N   -> build that branch only
+#   * "Run workflow"           -> build either/both mainline branches, or, when
+#                                 dispatched from any other ref (a sync/arena
+#                                 branch), that ref itself; optionally publish
+#                                 to the shared release
 #
-# The release job only runs for the "both" path, so a single-branch push can
-# never overwrite the other kernel's asset in the shared release.
+# The release job only runs for a dispatch with release=true, and only uploads
+# the zips this run produced, so a single-branch run can never overwrite the
+# other kernel's asset in the shared release.
 
 on:
   push:
@@ -19,12 +23,12 @@ on:
   workflow_dispatch:
     inputs:
       branches:
-        description: 'Which branches to build'
+        description: 'Which branches to build (current = the dispatched ref)'
         type: choice
-        options: [ both, BakaSU, KSU-N ]
+        options: [ both, BakaSU, KSU-N, current ]
         default: both
       release:
-        description: 'Publish a GitHub release with both assets'
+        description: 'Publish/refresh the GitHub release with the built zips'
         type: boolean
         default: false
       version:
@@ -59,11 +63,26 @@ jobs:
           else
             WANT="${GITHUB_REF_NAME}"
           fi
-          case "$WANT" in
-            both)   BRANCHES='["BakaSU","KSU-N"]' ;;
-            BakaSU) BRANCHES='["BakaSU"]' ;;
-            KSU-N)  BRANCHES='["KSU-N"]' ;;
-            *) echo "unknown branch selection: $WANT" >&2; exit 1 ;;
+          REF_NAME="${GITHUB_REF_NAME}"
+          DEFAULT_BRANCH="${{ github.event.repository.default_branch }}"
+          case "$REF_NAME" in
+            BakaSU|KSU-N|"$DEFAULT_BRANCH")
+              case "$WANT" in
+                both)    BRANCHES='["BakaSU","KSU-N"]' ;;
+                BakaSU)  BRANCHES='["BakaSU"]' ;;
+                KSU-N)   BRANCHES='["KSU-N"]' ;;
+                current) BRANCHES="[\"$REF_NAME\"]" ;;
+                *) echo "unknown branch selection: $WANT" >&2; exit 1 ;;
+              esac
+              ;;
+            *)
+              # A sync/feature branch (e.g. arena/...): build this ref itself -
+              # its tree and submodule pin are the point of the branch, so the
+              # branches selection (which only names mainline branches) does
+              # not apply here.
+              echo "note: '$REF_NAME' is not a mainline/default branch; building it (input branches=$WANT ignored)"
+              BRANCHES="$(printf '["%s"]' "$REF_NAME")"
+              ;;
           esac
           echo "matrix={\"branch\":$BRANCHES}" >> "$GITHUB_OUTPUT"
           echo "will build: $BRANCHES"
@@ -105,6 +124,17 @@ jobs:
           submodules: false
           fetch-depth: 0
 
+      - name: slug (artifact/cache names must not contain '/')
+        id: slug
+        env:
+          BRANCH: ${{ matrix.branch }}
+        run: echo "slug=${BRANCH//\//-}" >> "$GITHUB_OUTPUT"
+
+      - name: free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
+          df -h /
+
       - name: host build dependencies
         run: |
           sudo apt-get update
@@ -125,9 +155,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-${{ matrix.branch }}-${{ github.sha }}
+          key: ccache-${{ steps.slug.outputs.slug }}-${{ github.sha }}
           restore-keys: |
-            ccache-${{ matrix.branch }}-
+            ccache-${{ steps.slug.outputs.slug }}-
 
       - name: clang toolchain
         run: |
@@ -141,25 +171,36 @@ jobs:
             mv /tmp/clang-src/* "$HOME/clang/" 2>/dev/null || cp -a /tmp/clang-src/. "$HOME/clang/"
           fi
           "$HOME/clang/bin/clang" --version | head -1
+          test -x "$HOME/clang/bin/ld.lld"
 
       - name: build
         env:
-          CLANG_DIR: ${{ env.HOME }}/clang
           SB: ${{ github.workspace }}
-        run: scripts/build-kernel.sh --branch "${{ matrix.branch }}" --jobs "$JOBS" --out out
+        run: |
+          # HOME is deliberately expanded here in the shell: the env context
+          # only contains variables defined in this workflow file, so an
+          # expression reference to HOME comes out empty (that is how the
+          # toolchain step's output was previously missed).
+          export CLANG_DIR="$HOME/clang"
+          scripts/build-kernel.sh --branch "${{ matrix.branch }}" --jobs "$JOBS" --out out
 
       - name: package (AnyKernel3)
         id: pkg
         run: |
           set -eu
           V="${{ needs.plan.outputs.version }}"
-          case "${{ matrix.branch }}" in
-            BakaSU) NAME="Zenium-Kernel-BakaSU-${V}-sync-unofficial.zip" ;;
-            KSU-N)  NAME="Zenium-Kernel-KSUN-${V}-sync-unofficial.zip"  ;;
+          # The asset flavour follows the submodule the tree pins: a sync/arena
+          # branch cut from BakaSU packages as BakaSU whatever it is called.
+          KSU_REPO="$(git config -f .gitmodules submodule.KernelSU.url || echo '?')"
+          case "$KSU_REPO" in
+            *KernelSU-Next*|*KernelSU_NEXT*) FLAVOR="KSUN"; PKGNAME="KSU-N" ;;
+            *)                               FLAVOR="BakaSU"; PKGNAME="BakaSU" ;;
           esac
+          NAME="Zenium-Kernel-${FLAVOR}-${V}-sync-unofficial.zip"
+          echo "root backend: $KSU_REPO -> $NAME"
           scripts/zenium-package.sh \
             --version "${V}" \
-            --name "${{ matrix.branch }}" \
+            --name "${PKGNAME}" \
             --image out/arch/arm64/boot/Image.gz-dtb \
             --outdir out/release \
             --yes
@@ -170,11 +211,13 @@ jobs:
           cp "$BUILT" "out/artifacts/$NAME"
           echo "asset=$NAME" >> "$GITHUB_OUTPUT"
           sha256sum "out/artifacts/$NAME" | tee "out/artifacts/$NAME.sha256"
-          [ -s out/build-info.txt ] && cp out/build-info.txt out/artifacts/build-info-${{ matrix.branch }}.txt
+          if [ -s out/build-info.txt ]; then
+            cp out/build-info.txt "out/artifacts/build-info-${{ steps.slug.outputs.slug }}.txt"
+          fi
           # prove the package carries the image we just built
           EMB="$(unzip -p "out/artifacts/$NAME" Image.gz-dtb | sha256sum | cut -d' ' -f1)"
           IMG="$(sha256sum out/arch/arm64/boot/Image.gz-dtb | cut -d' ' -f1)"
-          [ "$EMB" = "$IMG" ] || { echo "packaged image != built image" >&2; exit 1; }
+          [ "$EMB" = "$IMG" ] || { echo "::error::packaged image != built image ($EMB != $IMG)"; exit 1; }
 
       - name: verify package
         run: scripts/zenium-verify.sh "out/artifacts/${{ steps.pkg.outputs.asset }}" || true
@@ -182,9 +225,22 @@ jobs:
       - name: upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.branch }}-${{ github.sha }}
+          name: ${{ steps.slug.outputs.slug }}-${{ github.sha }}
           path: out/artifacts/*
           retention-days: 30
+
+      - name: surface failure details
+        if: failure()
+        run: |
+          # Job logs live on hosts some environments cannot reach; annotations
+          # are visible through the API, so put the useful lines there.
+          if [ -f out/build.log ]; then
+            grep -nE "error:|Error [0-9]+|undefined symbol|No rule to make" out/build.log \
+              | tail -8 | sed 's/^/::error::/' || true
+            echo "::error::tail of out/build.log: $(tail -c 500 out/build.log | tr '\n' ' ')"
+          else
+            echo "::error::no out/build.log - build-kernel.sh failed before make started (see earlier ::error:: annotations)"
+          fi
 
   release:
     name: publish release
@@ -196,20 +252,23 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: collect both kernels
+      - name: collect the built kernels
         uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
-      - name: sanity - both assets present
+      - name: sanity - at least one intact zip
         run: |
           set -eu
           ls -l dist
-          for f in dist/Zenium-Kernel-BakaSU-*.zip dist/Zenium-Kernel-KSUN-*.zip; do
-            [ -s "$f" ] || { echo "missing $f" >&2; exit 1; }
+          shopt -s nullglob
+          zips=(dist/Zenium-Kernel-*.zip)
+          [ "${#zips[@]}" -ge 1 ] || { echo "::error::no Zenium kernel zip in the artifacts"; exit 1; }
+          for z in "${zips[@]}"; do
+            unzip -tq "$z" >/dev/null || { echo "::error::corrupt $z"; exit 1; }
           done
-          for z in dist/*.zip; do unzip -tq "$z" >/dev/null || { echo "corrupt $z" >&2; exit 1; }; done
+          echo "will publish: ${zips[*]}"
 
       - name: publish
         env:
@@ -217,12 +276,19 @@ jobs:
           V: ${{ needs.plan.outputs.version }}
         run: |
           set -eu
+          shopt -s nullglob
+          zips=(dist/*.zip)
           TAG="zenium-${V}-sync-unofficial"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "release $TAG exists; replacing assets"
-            gh release upload "$TAG" dist/* --clobber
+            gh release upload "$TAG" "${zips[@]}" --clobber
           else
-            gh release create "$TAG" dist/* \
+            gh release create "$TAG" "${zips[@]}" \
               --title "Zenium Kernel ${V} - BakaSU + KSU-N (unofficial sync)" \
               --notes-file .github/RELEASE_TEMPLATE.md
           fi
+          # annotations stay visible through the API even where log storage is not
+          for z in "${zips[@]}"; do
+            echo "::notice::published $(basename "$z") ($(stat -c %s "$z") bytes) sha256=$(sha256sum "$z" | cut -d' ' -f1)"
+          done
+          gh release view "$TAG" --json assets --jq '.assets[].name' | sed 's/^/::notice::release asset: /'
