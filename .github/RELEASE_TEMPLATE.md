@@ -6,7 +6,7 @@ booted on a device** — flash at your own risk, keep a known-good `boot` image.
 
 | File | Branch | Root backend | SUSFS | NoMount |
 |---|---|---|---|---|
-| `Zenium-Kernel-BakaSU-*-sync-unofficial.zip` | `BakaSU` | BakaSU (`Baka-SU/BakaSU`) | v2.4.0 | v2.3.0 |
+| `Zenium-Kernel-BakaSU-*-sync-unofficial.zip` | `BakaSU` | BakaSU (`Baka-SU/BakaSU`) | v2.4.0 | v2.4.0 |
 
 Targets: Realme C25 / Narzo 50A `even` family — RMX3430, RMX3191, RMX3193,
 RMX3195, RMX3197. Flashes the `boot` partition only (`IS_SLOT_DEVICE=0`).
@@ -16,7 +16,7 @@ RMX3195, RMX3197. Flashes the `boot` partition only (`IS_SLOT_DEVICE=0`).
 Pair the kernel with a **BakaSU manager** (`Baka-SU/BakaSU`, the project
 formerly called ReSukiSU). The kernel image prints its own driver version
 (`BakaSU version code: ...`) in the build log — this V1.7 build reports
-**35308**.
+**35341**.
 
 ## What changed in this sync (V1.7)
 
@@ -30,10 +30,12 @@ formerly called ReSukiSU). The kernel image prints its own driver version
   exception`) behind random reboots during normal phone use, since Android
   routes `/storage` through FUSE. Async-ness is now recorded on the request
   (`FR_ASYNC`) at setup time instead of being read back from the stack.
-* BakaSU submodule bumped `8b98ae9133db` → `ee6f4c6d` (4 commits: busybox
-  unzip fallback for AnyKernel3 flashing, `ksu_susfs` symlink EPERM
-  fallback, manager ProgressiveBlur topbar/navigationBar, cargo deps
-  update). Kernel driver version: **35308**.
+* BakaSU submodule bumped `ee6f4c6d` → `5a0e8dd6` (33 commits). Kernel
+  highlights: mmap_min_addr panic fix for old kernels, KSU marks separated
+  from `TIF_SYSCALL_TRACEPOINT`, UID policy snapshots, wrapped-file
+  reference balancing, non-exported SELinux symbol resolution via
+  kallsyms, allowlist sync on late-load — plus manager/ksud/CI updates.
+  Kernel driver version: **35341**.
 * SUSFS 4.19 patch updated `5e6dc1130b` → `9cf4a5cf` (source:
   `JackA1ltman/NonGKI_Kernel_Build_2nd` `mainline`): kstat and open-redirect
   hash lookups now also match `target_ino` (bucket-collision fixes),
@@ -43,8 +45,11 @@ formerly called ReSukiSU). The kernel image prints its own driver version
   not yet opened. Kallsyms hiding moved from a runtime `/proc` filter to
   build-time symbol removal in `scripts/kallsyms.c`. SUSFS stays at
   **v2.4.0** (`susfs.h`/`susfs_def.h` unchanged).
-* NoMount was already at upstream latest (`maxsteeel/nomount@6849f00a`,
-  base version 23) — unchanged in this refresh.
+* NoMount updated `6849f00a` → `950d2ca6` (**v2.3.1 → v2.4.0**, base
+  version 24): kernel-side rework (backing-inode caching, virtual-dir
+  lookup fast paths, salt-hash boot randomization, statx/getattr API
+  detection) plus module/webui updates; the kernel files stay
+  byte-identical to upstream `maxsteeel/nomount`.
 * Synced with upstream `Badmaneers/zenium_realme_even` branch `rui4-clean`.
   The **cip137 import** (`e38c83e13`, "cip: update to v4.19.325-cip137")
   is deliberately **not applied**: it rewrites the cfg80211/nl80211/scan
