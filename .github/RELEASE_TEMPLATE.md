@@ -45,10 +45,13 @@ formerly called ReSukiSU). The kernel image prints its own driver version
   not yet opened. Kallsyms hiding moved from a runtime `/proc` filter to
   build-time symbol removal in `scripts/kallsyms.c`. SUSFS stays at
   **v2.4.0** (`susfs.h`/`susfs_def.h` unchanged).
-* NoMount updated `6849f00a` → `950d2ca6` (**v2.3.1 → v2.4.0**, base
+* NoMount updated `6849f00a` → `cd1cc93` (**v2.3.1 → v2.4.0**, base
   version 24): kernel-side rework (backing-inode caching, virtual-dir
   lookup fast paths, salt-hash boot randomization, statx/getattr API
-  detection) plus module/webui updates; the kernel files stay
+  detection) plus module/webui updates and four follow-up kernel fixes
+  (tmpfs excluded from direct path, overlay files kept on proxied
+  backing open, `->iterate` field detection, pre-4.13
+  `file_write_and_wait_range` compat); the kernel files stay
   byte-identical to upstream `maxsteeel/nomount`.
 * Synced with upstream `Badmaneers/zenium_realme_even` branch `rui4-clean`.
   The **cip137 import** (`e38c83e13`, "cip: update to v4.19.325-cip137")
